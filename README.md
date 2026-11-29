@@ -182,7 +182,8 @@ scripts/                 rebuild the data
 
 ## Credits and licences
 
-- Code: MIT licence (see [`LICENSE`](LICENSE)).
+- Code, design and music system: © 2026 Soumya Choubey, all rights reserved. Please don't copy,
+  re-host or build on it without asking (see [`LICENSE`](LICENSE)).
 - Live bus positions: BMTC, republished by [reclaim.city](https://maps.reclaim.city/bmtc/).
 - Bus routes and stops: [bmtc-gtfs](https://github.com/Vonter/bmtc-gtfs) by Vonter, via
   [reclaimchennai/India_GTFS](https://github.com/reclaimchennai/India_GTFS), ODbL 1.0.

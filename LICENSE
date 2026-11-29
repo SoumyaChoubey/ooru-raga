@@ -1,21 +1,14 @@
-MIT License
+Copyright (c) 2026 Soumya Choubey. All rights reserved.
 
-Copyright (c) 2026 Metro Raga contributors
+The code, design, artwork, music system and text of Ooru Raga are not licensed for reuse.
+You may view this repository and use the live site at https://soumyachoubey.github.io/ooru-raga/.
+You may not copy, modify, redistribute, re-host or build on any part of it, in whole or in part,
+without written permission from the author.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Parts of this repository that are not the author's work keep their own licences:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+- The data in data/ is derived from BMTC and Namma Metro GTFS feeds and OpenStreetMap, and is
+  shared under the Open Database License 1.0 (see data/LICENSE.md).
+- The fonts in fonts/ are under the SIL Open Font License (see the licence files there).
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+For permission to use any part of Ooru Raga, open an issue on this repository.
