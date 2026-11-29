@@ -5,10 +5,14 @@ import { Areas, toKm } from './areas.js';
 import { BusFeed } from './buses.js';
 import { loadBusTimetable, tempoForBusesDue } from './bustimetable.js';
 import { Record } from './record.js';
+import { initPhone, isPhone, onPhoneChange, closeSheets } from './phone.js';
+import { initPicker } from './picker.js';
+import { initOnboarding } from './onboarding.js';
+import { initExplore } from './explore.js';
 
 const $ = (id) => document.getElementById(id);
 const DEFAULT_AREA = 'jayanagar';
-const BOARD_ROWS = 6;
+const BOARD_ROWS = 16; // a tall desktop column shows them all; the phone's sheet shows six
 const FRESH_FIX_S = 15 * 60; // a bus counts as "in the area now" if it reported in the last 15 minutes
 const REGIONS = ['Central', 'North', 'East', 'South', 'West'];
 const STYLE_KEY = 'ooru-raga-style';
@@ -32,6 +36,33 @@ let traffic = { speed: null, samples: 0, buses: 0 };
 let busTable = null; // the area's bus timetable, used while live buses are unavailable
 let busTableFor = null;
 
+// What the other screens (picker.js, onboarding.js, explore.js) can see and do.
+// Events: 'area' (the area), 'play' (true or false), 'style' (its name), 'layer' ({ name, on }).
+const events = new EventTarget();
+const emit = (name, detail) => events.dispatchEvent(new CustomEvent(name, { detail }));
+const app = {
+  get area() { return area; },
+  get areas() { return areas; },
+  get record() { return record; },
+  get music() { return music; },
+  get playing() { return !!music && music.playing; },
+  ragas: RAGAS,
+  regions: REGIONS,
+  isPhone,
+  onPhoneChange,
+  closeSheets,
+  selectArea,
+  stepArea,
+  setStyle,
+  setLayer,
+  togglePlay,
+  busesIn,
+  order: null, // picker.js says which areas previous and next step through
+  on: (name, fn) => events.addEventListener(name, (e) => fn(e.detail)),
+};
+
+initPhone(); // before the data loads, so the controls are never seen moving into place
+
 async function getJson(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
@@ -47,6 +78,7 @@ async function init() {
     console.error(err);
     $('start').hidden = true;
     $('feed-note').textContent = 'The map did not load. If you opened index.html from your computer, run a local web server (see the README).';
+    setStrip('', 'The map did not load. Please reload.', '', true);
     return;
   }
   tt = new Timetable(metroData);
@@ -54,14 +86,24 @@ async function init() {
   music = new Music(tt.lines);
   record = new Record($('record'), { metro: metroData, areas });
   $('m-areas').textContent = areas.list.length;
-  $('picker-count').textContent = areas.list.length;
+  $('bar-count').textContent = areas.list.length;
+  const tagForLayout = () => {
+    record.showTag = !isPhone();
+    record.renderStatic();
+  };
+  tagForLayout();
+  onPhoneChange(tagForLayout);
 
-  buildPicker();
+  $('bus-notice-meta').setAttribute('aria-live', 'off'); // "last checked" changes every poll: not worth announcing
+
+  bindAreaLinks();
+  initPicker(app);
   bindControls();
   setStyle(savedStyle());
   feed = new BusFeed({ onSnapshot, isPlaying: () => music.playing });
   window.addEventListener('hashchange', () => selectArea(location.hash.slice(1)));
   selectArea(location.hash.slice(1) || DEFAULT_AREA);
+  setStrip('', 'Press play to listen', '', true);
   feed.start();
   document.fonts?.ready.then(() => {
     record.readColours();
@@ -69,13 +111,24 @@ async function init() {
   });
   setInterval(tick, 100);
   requestAnimationFrame(frame);
+  // Extras: if one can't run in this browser, the music and the record still do.
+  for (const extra of [initExplore, initOnboarding]) {
+    try {
+      extra(app);
+    } catch (err) {
+      console.error(err);
+    }
+  }
 }
 
 // ------------------------------------------------------------ choosing an area
 
 function selectArea(id, { fromUser = false } = {}) {
   const next = areas.byId.get(id) || areas.byId.get(DEFAULT_AREA);
-  if (next === area) return;
+  if (next === area) {
+    if (fromUser && !music.playing) togglePlay(); // choosing it again still means "play this"
+    return;
+  }
   area = next;
   if (location.hash.slice(1) !== area.id) history.replaceState(null, '', `#${area.id}`);
   music.setRaga(area.raga);
@@ -93,6 +146,7 @@ function selectArea(id, { fromUser = false } = {}) {
   setNowPlaying(`Listening to ${area.name}`, `Raga ${RAGAS[area.raga].name}. Moving buses play veena, waiting buses play flute.`);
   for (const b of document.querySelectorAll('[data-area]')) b.setAttribute('aria-pressed', String(b.dataset.area === area.id));
   if (fromUser && !music.playing) togglePlay();
+  emit('area', area);
 }
 
 /** Live buses unavailable (feed paused, unreachable or offline): play the timetable instead. */
@@ -148,55 +202,23 @@ function renderArea() {
   $('area-scale').textContent = ragaScale(r);
   $('area-akshara').textContent = area.akshara;
   $('area-name').textContent = area.name;
+  $('area-name').classList.toggle('long', area.name.split(' ').some((w) => w.length > 9)); // smaller, so a long word isn't broken
   $('area-kn').textContent = area.kn;
   $('f-metro').textContent = area.stations.length;
   $('np-area').textContent = area.name;
   $('board-title').textContent = `Just played in ${area.name}`.toUpperCase();
+  $('bar-akshara').textContent = area.akshara;
+  $('bar-akshara').style.setProperty('--card', area.colour);
+  $('bar-name').textContent = area.name;
+  $('bar-sub').textContent = `Raga ${r.name}`;
   document.title = `${area.name} · Ooru Raga`;
   updateMediaSession();
 }
 
-function buildPicker() {
-  const featured = $('featured');
-  for (const a of areas.list.filter((x) => x.featured)) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'card';
-    b.dataset.area = a.id;
-    b.style.setProperty('--card', a.colour);
-    b.innerHTML = '<span class="g" lang="kn"></span><b></b><small></small>';
-    b.querySelector('.g').textContent = a.akshara;
-    b.querySelector('b').textContent = a.name;
-    b.querySelector('small').textContent = RAGAS[a.raga].name;
-    featured.append(b);
-  }
-  const regions = $('regions');
-  for (const region of REGIONS) {
-    const col = document.createElement('div');
-    col.className = 'region';
-    const h = document.createElement('h3');
-    h.textContent = region;
-    const ul = document.createElement('ul');
-    for (const a of areas.list.filter((x) => x.region === region).sort((p, q) => p.name.localeCompare(q.name))) {
-      const li = document.createElement('li');
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.area = a.id;
-      b.innerHTML = '<span class="chip-dot"></span><span class="chip-name"></span><span class="chip-kn" lang="kn"></span>';
-      b.style.setProperty('--card', a.colour);
-      b.querySelector('.chip-name').textContent = a.name;
-      b.querySelector('.chip-kn').textContent = a.kn;
-      li.append(b);
-      ul.append(li);
-    }
-    col.append(h, ul);
-    regions.append(col);
-  }
+function bindAreaLinks() {
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-area]');
-    if (!b) return;
-    selectArea(b.dataset.area, { fromUser: true });
-    if (b.closest('.picker')) $('record').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (b) selectArea(b.dataset.area, { fromUser: true });
   });
 }
 
@@ -207,14 +229,33 @@ function bindControls() {
   $('next').addEventListener('click', () => stepArea(1));
   $('share').addEventListener('click', shareArea);
   bindMediaKeys();
-  $('volume').addEventListener('input', (e) => music.setVolume(Number(e.target.value) / 100));
+  $('volume').addEventListener('input', () => setMuted(false)); // moving the slider means they want to hear it
+  $('mute').addEventListener('click', () => setMuted(!muted));
+  $('shuffle').addEventListener('click', () => {
+    const others = areas.list.filter((a) => a !== area);
+    selectArea(others[Math.floor(Math.random() * others.length)].id, { fromUser: true });
+  });
+  // Keyboard, as in other players: space plays and pauses, M mutes.
+  let byPointer = false; // a mouse click leaves focus on the button, which isn't someone using the keyboard
+  let spaceTaken = false;
+  document.addEventListener('pointerdown', () => (byPointer = true), true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') byPointer = false;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || document.querySelector('dialog[open]')) return;
+    if (e.target.closest?.('input, textarea, select')) return;
+    if (e.key === 'm' || e.key === 'M') return setMuted(!muted);
+    if (e.key !== ' ' || (!byPointer && e.target.closest?.('button, a, summary'))) return; // there, space presses it
+    e.preventDefault();
+    spaceTaken = true;
+    togglePlay();
+  });
+  document.addEventListener('keyup', (e) => {
+    if (e.key === ' ' && spaceTaken) e.preventDefault(); // Firefox presses a focused button on the way up
+    if (e.key === ' ') spaceTaken = false;
+  });
   for (const b of document.querySelectorAll('[data-style]')) b.addEventListener('click', () => setStyle(b.dataset.style, true));
   for (const t of document.querySelectorAll('[data-layer]')) {
-    t.addEventListener('click', () => {
-      const on = t.getAttribute('aria-pressed') !== 'true';
-      t.setAttribute('aria-pressed', String(on));
-      music.setLayer(t.dataset.layer, on);
-    });
+    t.addEventListener('click', () => setLayer(t.dataset.layer, t.getAttribute('aria-pressed') !== 'true'));
   }
 
   const canvas = $('record');
@@ -241,7 +282,7 @@ function bindControls() {
     tip.innerHTML = '<b></b><span class="kn" lang="kn"></span><small></small>';
     tip.querySelector('b').textContent = a.name;
     tip.querySelector('.kn').textContent = a.kn;
-    tip.querySelector('small').textContent = `Raga ${RAGAS[a.raga].name} · ${buses} buses · ${a.stations.length} metro stops`;
+    tip.querySelector('small').textContent = `Raga ${RAGAS[a.raga].name} · ${buses} ${buses === 1 ? 'bus' : 'buses'} · ${a.stations.length} metro ${a.stations.length === 1 ? 'stop' : 'stops'}`;
     tip.hidden = false;
     tip.style.left = `${Math.min(x + 16, r.width - tip.offsetWidth - 8)}px`;
     tip.style.top = `${Math.min(y + 16, r.height - tip.offsetHeight - 8)}px`;
@@ -249,8 +290,34 @@ function bindControls() {
   canvas.addEventListener('pointerleave', () => (tip.hidden = true));
 }
 
+function setLayer(name, on) {
+  for (const t of document.querySelectorAll(`[data-layer="${name}"]`)) t.setAttribute('aria-pressed', String(on));
+  music.setLayer(name, on);
+  emit('layer', { name, on });
+}
+
+/** Buses that reported from an area in the last 15 minutes. None while the feed is down: old counts aren't news. */
+function busesIn(index) {
+  let n = 0;
+  if (!feed || feed.state !== 'live') return n;
+  for (const b of feed.buses.values()) if (b.area === index && feed.feedTime - b.ts <= FRESH_FIX_S) n++;
+  return n;
+}
+
+let muted = false;
+/** Silence everything without stopping: the needle stays down and the notes keep coming. */
+function setMuted(on) {
+  muted = on;
+  music.setVolume(on ? 0 : Number($('volume').value) / 100);
+  $('mute').setAttribute('aria-pressed', String(on));
+  $('mute-label').textContent = on ? 'Muted' : 'Mute';
+}
+
+/** Previous and next follow the playlist as it is filtered right now. */
 function stepArea(d) {
-  selectArea(areas.list[(area.index + d + areas.list.length) % areas.list.length].id, { fromUser: true });
+  const shown = app.order ? app.order() : [];
+  const list = shown.length > 1 && shown.includes(area) ? shown : areas.list;
+  selectArea(list[(list.indexOf(area) + d + list.length) % list.length].id, { fromUser: true });
 }
 
 /** Share a link straight to this area: the phone's share sheet, or copy the link. */
@@ -340,24 +407,38 @@ function setStyle(style, fromUser = false) {
     }
     if (!music.playing) togglePlay();
   }
+  emit('style', s);
 }
 
 async function togglePlay() {
+  // A browser that doesn't count this gesture as a tap leaves the sound waiting rather than failing.
+  const waiting = setTimeout(() => {
+    setStrip('', 'Tap play to start the sound', '', true);
+    $('phone-status').textContent = 'Tap play to start the sound.';
+  }, 1500);
   try {
     if (music.playing) music.pause();
     else await music.start();
   } catch (err) {
     console.error(err);
     setNowPlaying('Sound could not start', 'This browser blocked audio. Try tapping play again.');
+    setStrip('', 'Sound was blocked. Tap play again.', '', true);
+    $('phone-status').textContent = 'Sound was blocked. Tap play again.';
     return;
+  } finally {
+    clearTimeout(waiting);
   }
+  $('phone-status').textContent = '';
   $('start').hidden = true;
   const b = $('play');
   b.setAttribute('aria-pressed', String(music.playing));
   b.setAttribute('aria-label', music.playing ? 'Pause' : 'Play');
   metroUpTo = null;
-  if (music.playing) feed.schedule();
+  if (music.playing) feed.wake();
+  boardDirty = true; // its empty line depends on whether anything is playing
   updateMediaSession();
+  setStrip('', music.playing ? 'Waiting for a bus…' : 'Paused', '', true);
+  emit('play', music.playing);
 }
 
 // ------------------------------------------------------------ live buses
@@ -409,7 +490,9 @@ function playBus(item) {
     atPerf: note ? note.atPerf : item.atPerf,
     at: [b.x, b.y],
     colour: moving ? 'var(--ink)' : 'var(--sindoor)',
-    label: `${stop} · ${label}`,
+    label: note ? `${stop} · ${label}` : stop,
+    sounded: note && 'buses',
+    strip: [b.route || 'BUS', moving ? 'Bus moves · veena' : 'Bus waits · flute'],
     row: { time: TIME(b.ts), who: b.route || 'BUS', where: stop, note: label, kind: moving ? 'bus' : 'stand' },
     title: moving ? `${who} near ${stop}` : `${who} standing near ${stop}`,
     sub: moving
@@ -437,7 +520,9 @@ function busArrival(simMs, i) {
     atPerf: note ? note.atPerf : eventPerf,
     at: stop.at,
     colour: waiting ? 'var(--sindoor)' : 'var(--ink)',
-    label: `${stop.name} · ${label}`,
+    label: note ? `${stop.name} · ${label}` : stop.name,
+    sounded: note && 'buses',
+    strip: [route || 'BUS', waiting ? 'Bus waits · flute' : 'Bus due · veena'],
     row: { time: formatClock(simMs, false), who: route || 'BUS', where: stop.name, note: label, kind: waiting ? 'stand tt' : 'bus tt' },
     title: waiting ? `${who} waiting at ${stop.name}` : `${who} due at ${stop.name}`,
     sub: `${voice.instrument} · ${label} · from BMTC's timetable`,
@@ -468,7 +553,9 @@ function metroArrival(simMs, trip, stopIdx) {
     atPerf: note ? note.atPerf : eventPerf,
     at,
     colour: `var(--line-${line.id.toLowerCase()})`,
-    label: `${station.short} metro · ${label}`,
+    label: note ? `${station.short} metro · ${label}` : `${station.short} metro`,
+    sounded: note && 'metro',
+    strip: ['METRO', `${line.id} line · ${LINE_VOICES[line.id].instrument}`],
     row: { time: formatClock(simMs, false), who: line.id, where: `${station.short} metro`, note: label, kind: line.id.toLowerCase() },
     title: `${line.name} train at ${station.short}`,
     sub: `${LINE_VOICES[line.id].instrument} · ${label} · to ${tt.stations[p.towards].short}`,
@@ -518,10 +605,14 @@ function frame() {
     visuals.splice(i, 1);
     if (now - v.atPerf > 2500) continue; // skip a backlog from a hidden tab
     record.pulse(v.at, resolveColour(v.colour), v.label, now);
+    // The ripple shows something moving. The words say "played", so they need a note that sounded:
+    // none while paused, for a muted layer or on a full beat, nor if it was silenced just before its moment.
+    if (!v.sounded || !music.playing || !music.layers[v.sounded]) continue;
     board.unshift(v.row);
     if (board.length > BOARD_ROWS) board.pop();
     boardDirty = true;
     setNowPlaying(v.title, v.sub);
+    setStrip(v.strip[0], v.strip[1], v.row.note);
   }
 
   record.draw(trains, now);
@@ -549,6 +640,22 @@ function setNowPlaying(title, sub) {
   $('np-sub').textContent = sub;
 }
 
+/** The one-line "now playing" strip on phones. Notes change it at most about once a second. */
+function setStrip(who, what, note, force = false) {
+  const now = performance.now();
+  if (!force && now - (setStrip.at || 0) < 900) return;
+  setStrip.at = force ? 0 : now;
+  $('strip-who').textContent = who;
+  $('strip-what').textContent = what;
+  $('strip-note').textContent = note;
+}
+
+/** Writes only when the words changed, so a screen reader doesn't hear the same notice again and again. */
+function setText(id, text) {
+  const el = $(id);
+  if (el.textContent !== text) el.textContent = text;
+}
+
 function updateUi(ist, trains, now) {
   $('clock').textContent = formatClock(ist);
   $('m-trains').textContent = trains.length;
@@ -572,7 +679,12 @@ function updateUi(ist, trains, now) {
   $('sticker').dataset.state = tableOn ? 'timetable' : state;
   $('sticker-main').textContent = main;
   $('sticker-sub').textContent = sub;
-  $('feed-note').textContent = note;
+  // Their own connection dropped, so don't blame the bus feed.
+  const offline = feed.offline && state !== 'live' && state !== 'loading';
+  const offlineNote = `Your connection seems to be down. ${tableOn ? "Buses are playing from BMTC's timetable." : sinceText ? `Buses are shown where they were at ${sinceText}.` : 'The metro plays on.'}`;
+  $('feed-note').textContent = offline ? offlineNote : note;
+  $('live-pill').dataset.state = tableOn ? 'timetable' : state;
+  setText('live-pill-text', main);
   $('legend-bus').textContent = state === 'live' ? 'Bus, live GPS' : 'Bus, last live position';
   record.setBusesFaded(state !== 'live');
 
@@ -581,16 +693,20 @@ function updateUi(ist, trains, now) {
   notice.hidden = state === 'live' || state === 'loading';
   if (!notice.hidden) {
     const checked = feed.checkedAt ? formatClock(feed.checkedAt + IST_OFFSET_MS) : '';
-    if (state === 'paused') {
+    if (offline) {
+      setText('bus-notice-title', 'Your connection seems to be down');
+      setText('bus-notice-text', "Live buses can't reach this device right now, so buses play from BMTC's published timetable where this page has already loaded it. The metro always follows its timetable. This page checks again every minute and switches back to live buses by itself.");
+      setText('bus-notice-meta', `${state === 'paused' ? `Last live update ${sinceText} · ` : ''}Last checked ${checked} IST`);
+    } else if (state === 'paused') {
       const ago = Math.max(0, Date.now() / 1000 - feed.feedTime);
       const agoText = ago >= 3600 ? `${Math.floor(ago / 3600)} h ${Math.floor((ago % 3600) / 60)} min` : `${Math.max(1, Math.floor(ago / 60))} min`;
-      $('bus-notice-title').textContent = 'Live buses are taking a break';
-      $('bus-notice-text').textContent = `BMTC's live bus feed, which reaches us through reclaim.city, hasn't sent new positions since ${sinceText}. Until it's back, buses in every area play from BMTC's published timetable, so the music keeps going. The metro always follows its timetable. This page checks again every minute and switches back to live buses by itself.`;
-      $('bus-notice-meta').textContent = `Last live update ${sinceText}, ${agoText} ago${checked ? ` · Last checked ${checked} IST` : ''}`;
+      setText('bus-notice-title', 'Live buses are taking a break');
+      setText('bus-notice-text', `BMTC's live bus feed, which reaches us through reclaim.city, hasn't sent new positions since ${sinceText}. Until it's back, buses in every area play from BMTC's published timetable, so the music keeps going. The metro always follows its timetable. This page checks again every minute and switches back to live buses by itself.`);
+      setText('bus-notice-meta', `Last live update ${sinceText}, ${agoText} ago${checked ? ` · Last checked ${checked} IST` : ''}`);
     } else {
-      $('bus-notice-title').textContent = "Live buses can't be reached from here";
-      $('bus-notice-text').textContent = "This copy of the page can't reach BMTC's live bus feed, so buses in every area play from BMTC's published timetable. The metro always follows its timetable.";
-      $('bus-notice-meta').textContent = checked ? `Last checked ${checked} IST` : '';
+      setText('bus-notice-title', "Live buses can't be reached from here");
+      setText('bus-notice-text', "This copy of the page can't reach BMTC's live bus feed, so buses in every area play from BMTC's published timetable. The metro always follows its timetable.");
+      setText('bus-notice-meta', checked ? `Last checked ${checked} IST` : '');
     }
   }
 
@@ -625,7 +741,7 @@ function renderBoard() {
   boardDirty = false;
   const ol = $('board-rows');
   if (!board.length) {
-    ol.innerHTML = '<li class="empty">Waiting for the next bus or train…</li>';
+    ol.innerHTML = `<li class="empty">${music.playing ? 'Waiting for the next bus or train…' : 'Press play to hear the next bus or train.'}</li>`;
     return;
   }
   ol.replaceChildren(

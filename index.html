@@ -22,6 +22,10 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233456a6'/%3E%3Ccircle cx='32' cy='32' r='24' fill='%23f5b301'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%23141114'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23e0301e'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="phone.css">
+<link rel="stylesheet" href="onboarding.css">
+<link rel="stylesheet" href="explore.css">
+<link rel="stylesheet" href="desktop.css">
 </head>
 <body>
 <header class="wrap mast">
@@ -37,9 +41,13 @@
     </div>
     <p class="led-clock"><time id="clock">--:--:--</time><small>IST</small></p>
   </div>
+  <div class="mast-actions">
+    <button id="live-pill" class="pill" type="button" data-state="loading" data-open-sheet="sheet-live" aria-haspopup="dialog"><span class="sr-inline">Buses:</span><span id="live-pill-text" role="status">…</span></button>
+    <button id="help" class="round" type="button" data-open-sheet="sheet-help" aria-haspopup="dialog" aria-label="How it works"><span class="round-q" aria-hidden="true">?</span><span class="round-words" aria-hidden="true">How it works</span></button>
+  </div>
 </header>
 
-<aside id="bus-notice" class="wrap notice" role="status" hidden>
+<aside id="bus-notice" class="wrap notice" role="status" data-phone-slot="slot-live" hidden>
   <div class="notice-inner">
     <span class="notice-icon" aria-hidden="true">!</span>
     <div class="notice-body">
@@ -51,12 +59,13 @@
 </aside>
 
 <main class="wrap main">
+  <div id="slot-sides" class="slot-sides"><div id="tip-sides" role="status"></div></div>
   <section class="stage" aria-label="Bengaluru drawn as a record. Tap an area to listen to it.">
     <canvas id="record" role="img" aria-label="Map of Bengaluru as a record, divided into areas, with live buses as dots and the metro lines"></canvas>
     <div id="sticker" class="sticker" data-state="loading"><div><span id="sticker-main">…</span><small id="sticker-sub">Buses</small></div></div>
     <div class="stage-cap">
       <p>Drop the needle on any area to hear it.</p>
-      <p id="feed-note" class="caps">Finding live buses…</p>
+      <p id="feed-note" class="caps" data-phone-slot="slot-live-note">Finding live buses…</p>
     </div>
     <div class="legend" aria-hidden="true">
       <span><i class="dot"></i><span id="legend-bus">Bus, live GPS</span></span>
@@ -69,16 +78,54 @@
     </button>
   </section>
 
+  <!-- js/phone.js moves the real controls into the slots below, depending on the width of the window. -->
+  <aside id="rail-areas" class="rail rail-areas" aria-label="Playlist of areas"></aside>
+  <aside class="rail rail-now" aria-label="Now playing">
+    <div id="rail-now" class="slot-now"></div>
+    <div id="rail-volume" class="rail-volume"></div>
+    <div id="rail-share" class="rail-share"></div>
+    <div id="rail-share-link"></div>
+  </aside>
+
+  <div class="deck">
+    <div class="now-bar">
+      <button id="strip" class="now-main" type="button" data-open-sheet="sheet-now" aria-haspopup="dialog">
+        <span id="bar-akshara" class="ak" lang="kn" aria-hidden="true"></span>
+        <span class="now-text">
+          <span class="now-name"><b id="bar-name">&nbsp;</b><small id="bar-sub">&nbsp;</small></span>
+          <span class="led"><span class="sr">Now playing:</span><span id="strip-who"></span><span id="strip-what">Loading the city…</span><i id="strip-note"></i></span>
+        </span>
+      </button>
+      <button id="open-areas" class="open-areas" type="button" data-open-sheet="sheet-areas" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h13M3 12h13M3 18h8M17 14.5v6l4.5-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Playlist</span>
+      </button>
+    </div>
+    <div class="dock">
+      <div class="tools"><div id="tip-dock" role="status"></div><div id="slot-tokens"></div><div id="wide-volume"></div></div>
+      <div class="transport">
+        <button id="shuffle" class="t-side" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.6 0 2.8-1 3.8-2.4M13.700 9.400C14.700 8 15.900 7 17.500 7H21M18 4l3 3-3 3M18 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Surprise</span></button>
+        <span id="slot-prev" class="slot-step"></span>
+        <span id="slot-play"></span>
+        <span id="slot-next" class="slot-step"></span>
+        <button id="mute" class="t-side t-mute" type="button" aria-pressed="false" aria-label="Mute">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round"/><path class="m-on" d="M15.500 9a4.200 4.200 0 010 6M18 6.500a7.800 7.800 0 010 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="m-off" d="M16 9.500l5 5M21 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>
+          <span id="mute-label">Mute</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <aside class="sleeve" aria-label="The area you are listening to">
-    <article id="poster" class="poster">
+    <article id="poster" class="poster" data-phone-slot="slot-now" data-wide-slot="rail-now">
       <span class="blk b1"></span><span class="blk b2"></span><span class="blk b3"></span>
       <div class="poster-top">
-        <button id="share" class="share" type="button" aria-label="Share a link to this area"><span aria-hidden="true">➜</span> <span id="share-label">Share</span></button>
+        <button id="share" class="share" type="button" data-phone-slot="slot-share" data-wide-slot="rail-share" aria-label="Share a link to this area"><span aria-hidden="true">➜</span> <span id="share-label">Share</span></button>
         <p class="caps"><span id="area-index">Area</span><b id="area-raga">Raga</b><span id="area-scale" class="scale"></span></p>
       </div>
       <p id="area-akshara" class="akshara" lang="kn" aria-hidden="true"></p>
       <div class="poster-name"><h2 id="area-name">&nbsp;</h2><span id="area-kn" class="kn" lang="kn"></span></div>
-      <input id="share-link" class="share-link" type="text" readonly hidden aria-label="Link to this area">
+      <input id="share-link" class="share-link" data-phone-slot="slot-share-link" data-wide-slot="rail-share-link" type="text" readonly hidden aria-label="Link to this area">
       <dl class="facts">
         <div><dt id="f-buses-label">Buses now</dt><dd id="f-buses">–</dd></div>
         <div><dt>Traffic km/h</dt><dd id="f-traffic">–</dd></div>
@@ -91,70 +138,109 @@
       <div class="np-head caps"><span id="np-side">Side A · Carnatic</span><span id="np-area"></span></div>
       <h3 id="np-title">Press play to start</h3>
       <p id="np-sub" class="np-sub">&nbsp;</p>
-      <div class="np-bar"><span id="np-left">--:--</span><span class="track"><i id="np-progress"></i></span><span id="np-right">&nbsp;</span></div>
+      <div class="np-bar" data-phone-slot="slot-live-bar"><span id="np-left">--:--</span><span class="track"><i id="np-progress"></i></span><span id="np-right">&nbsp;</span></div>
       <div class="np-ctrl">
-        <button id="prev" type="button" aria-label="Previous area"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
-        <button id="play" class="pp" type="button" aria-pressed="false" aria-label="Play">
+        <button id="prev" type="button" data-phone-slot="slot-prev" aria-label="Previous area"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button id="play" class="pp" type="button" data-phone-slot="slot-play" aria-pressed="false" aria-label="Play">
           <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
           <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
         </button>
-        <button id="next" type="button" aria-label="Next area"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+        <button id="next" type="button" data-phone-slot="slot-next" aria-label="Next area"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
       </div>
-      <label class="vol" for="volume"><span class="caps">Volume</span><input id="volume" type="range" min="0" max="100" value="80"></label>
+      <label class="vol" for="volume" data-phone-slot="slot-volume" data-wide-slot="wide-volume" data-mid-slot="rail-volume"><span class="caps">Volume</span><input id="volume" type="range" min="0" max="100" value="80"></label>
     </section>
 
-    <div class="sides" role="group" aria-label="Flip the record: choose the style">
+    <div class="sides" data-phone-slot="slot-sides" role="group" aria-label="Flip the record: choose the style">
       <button class="side-btn" type="button" data-style="carnatic" aria-pressed="true"><span class="side-tag">Side A</span><b>Carnatic</b><small>Tanpura, kanjira, mridangam</small></button>
       <button class="side-btn" type="button" data-style="jazz" aria-pressed="false"><span class="side-tag">Side B</span><b>Carnatic jazz</b><small>Walking bass, keys, ride cymbal</small></button>
     </div>
 
-    <div class="tokens" role="group" aria-label="Instruments. Tap one to mute it.">
+    <div class="tokens" data-phone-slot="slot-tokens" role="group" aria-label="Instruments. Press one to mute it.">
       <button class="token" type="button" data-layer="buses" aria-pressed="true"><span class="disc d-bus" lang="kn">ಬ</span><span><b>Buses</b><small>Veena, flute</small></span></button>
       <button class="token" type="button" data-layer="metro" aria-pressed="true"><span class="disc d-metro" lang="kn">ಮೆ</span><span><b>Metro</b><small>Santoor, jal tarang, bells</small></span></button>
       <button class="token" type="button" data-layer="rhythm" aria-pressed="true"><span class="disc d-rhythm" lang="kn">ತಾ</span><span><b>Rhythm</b><small id="rhythm-sub">Kanjira, mridangam</small></span></button>
       <button class="token" type="button" data-layer="drone" aria-pressed="true"><span class="disc d-drone" lang="kn">ಸ</span><span><b>Tanpura</b><small>Drone</small></span></button>
     </div>
 
-    <section class="board" aria-label="Just played">
+    <section class="board" aria-label="Just played" data-phone-slot="slot-now" data-wide-slot="rail-now">
       <div class="board-head"><span id="board-title">JUST PLAYED</span><span>NOTE</span></div>
       <ol id="board-rows" class="board-rows"><li class="empty">Waiting for the next bus or train…</li></ol>
     </section>
   </aside>
 </main>
 
-<section class="wrap picker" aria-labelledby="picker-title">
-  <div class="picker-head">
-    <h2 id="picker-title">Pick an <em>ooru</em></h2>
-    <p class="caps"><span id="picker-count">–</span> areas · each with its own raga and pulse</p>
-  </div>
-  <div id="featured" class="cards"></div>
-  <div id="regions" class="regions"></div>
-</section>
-
-<section class="wrap notes" aria-labelledby="notes-title">
-  <h2 id="notes-title">Liner notes <em>for the city</em></h2>
-  <div>
-    <h3>Buses lead the song</h3>
-    <p>About 4,000 BMTC buses report where they are every few minutes. When one in your area reports, it plays: the veena if it's moving, the bansuri flute if it's standing still. You hear them about a minute after they happen, in the order they happened.</p>
-  </div>
-  <div>
-    <h3>Traffic sets the pulse</h3>
-    <p>On Side A a kanjira and mridangam keep Adi tala. Flip to Side B for Carnatic jazz: walking bass, keys built from the raga's notes, and a swinging ride cymbal. Either way the tempo follows your area's buses, so a jam at Silk Board slows the whole song down.</p>
-  </div>
-  <div>
-    <h3>The metro adds colour</h3>
-    <p>Trains follow the BMRCL timetable, not live GPS. When one reaches a station in your area, the Purple Line plays santoor, Green plays jal tarang and Yellow plays temple bells.</p>
-  </div>
-  <div>
-    <h3>Every area has a raga</h3>
-    <p>Each area has its own five-note raga, from Hindolam in Jayanagar to Mohanam in HSR Layout, with a tanpura tuned to match. Move the needle and the whole ensemble retunes.</p>
-  </div>
-</section>
-
-<footer class="wrap credits">
+<footer class="wrap credits" data-phone-slot="slot-credits">
   <p>Live bus positions from BMTC, via <a href="https://maps.reclaim.city/bmtc/" target="_blank" rel="noopener">reclaim.city</a>. Bus routes and stops from <a href="https://github.com/Vonter/bmtc-gtfs" target="_blank" rel="noopener">bmtc-gtfs</a> and the metro timetable from <a href="https://github.com/Vonter/bmrcl-gtfs" target="_blank" rel="noopener">bmrcl-gtfs</a>, both by Vonter under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>, with track shapes © OpenStreetMap contributors. Inspired by <a href="https://www.delhimetrojazz.com/" target="_blank" rel="noopener">Delhi Metro Jazz</a>.</p>
   <p>An unofficial art project, not affiliated with BMTC or BMRCL, and not a journey planner. All sound is made in your browser. No sign-in, no cookies.</p>
 </footer>
+
+<p id="phone-status" class="sr" role="status"></p>
+
+<!-- Sheets: they slide up from the bottom on phones and open in the middle of wide screens.
+     js/phone.js puts focus on each title, so it is read out first. -->
+<dialog id="sheet-areas" class="sheet sheet-tall" aria-labelledby="sheet-areas-title" data-narrow-only>
+  <button class="sheet-handle" type="button" data-close-sheet aria-label="Close"></button>
+  <div id="slot-areas" class="slot-areas"><div class="areas-body" data-phone-slot="slot-areas" data-wide-slot="rail-areas">
+  <h2 id="sheet-areas-title" tabindex="-1">Pick an <em>ooru</em></h2>
+  <p class="caps areas-sub">The playlist · <span id="bar-count">66</span> areas, each with its own raga</p>
+  <input id="area-search" class="area-search" type="search" placeholder="Search areas or ragas" aria-label="Search areas or ragas" autocomplete="off" spellcheck="false" enterkeyhint="search">
+  <div id="area-chips" class="area-chips" role="group" aria-label="Filter areas"></div>
+  <ul id="area-list" class="area-list"></ul>
+  </div></div>
+</dialog>
+
+<dialog id="sheet-now" class="sheet" aria-labelledby="sheet-now-title" data-narrow-only>
+  <button class="sheet-handle" type="button" data-close-sheet aria-label="Close"></button>
+  <h2 id="sheet-now-title" class="sr" tabindex="-1">Now playing</h2>
+  <div id="slot-now" class="slot-now"></div>
+  <div class="now-foot"><div id="slot-volume"></div><div id="slot-share"></div></div>
+  <div id="slot-share-link"></div>
+</dialog>
+
+<dialog id="sheet-live" class="sheet" aria-labelledby="sheet-live-title">
+  <button class="sheet-handle" type="button" data-close-sheet aria-label="Close"></button>
+  <h2 id="sheet-live-title" tabindex="-1">Are the buses <em>live?</em></h2>
+  <div id="slot-live-note"></div>
+  <div id="slot-live"></div>
+  <div id="slot-live-bar"></div>
+</dialog>
+
+<dialog id="sheet-help" class="sheet" aria-labelledby="sheet-help-title">
+  <button class="sheet-handle" type="button" data-close-sheet aria-label="Close"></button>
+  <h2 id="sheet-help-title" tabindex="-1">How it <em>works</em></h2>
+  <ul class="how">
+    <li><span class="how-disc d-bus" lang="kn" aria-hidden="true">ಬ</span><span><b>Buses lead.</b> Moving plays veena, waiting plays flute. You hear them about a minute late.</span></li>
+    <li><span class="how-disc d-metro" lang="kn" aria-hidden="true">ಮೆ</span><span><b>Metro adds colour.</b> Purple is santoor, Green is jal tarang, Yellow is temple bells. Trains follow the timetable.</span></li>
+    <li><span class="how-disc d-rhythm" lang="kn" aria-hidden="true">ತಾ</span><span><b>Traffic sets the beat.</b> A jam slows the whole song.</span></li>
+    <li><span class="how-disc d-drone" lang="kn" aria-hidden="true">ಸ</span><span><b>Every area has a raga,</b> with a tanpura tuned to match.</span></li>
+    <li><span class="how-disc d-sides" aria-hidden="true">A/B</span><span><b>Two sides.</b> A is Carnatic. B is Carnatic jazz.</span></li>
+    <li class="touch-only"><span class="how-disc d-slide" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg></span><span><b>Press and slide</b> on the record to read area names. Let go to listen.</span></li>
+  </ul>
+  <button id="replay-tips" class="big-btn big-btn-quiet" type="button" hidden>Show me the tips again</button>
+  <div class="help-foot">
+    <details>
+      <summary>Credits and data</summary>
+      <div id="slot-credits"></div>
+    </details>
+    <span class="foot-note">Not a journey planner</span>
+  </div>
+</dialog>
+
+<!-- The first visit. js/onboarding.js opens it once. Focus goes to the title, so it is read out first. -->
+<dialog id="cover" class="sheet" aria-labelledby="cover-title">
+  <button class="sheet-handle" type="button" data-close-sheet aria-label="Close"></button>
+  <div class="cover-title"><h2 id="cover-title" tabindex="-1">Ooru Raga</h2><span class="kn" lang="kn">ಊರು ರಾಗ</span></div>
+  <p class="cover-lead">Bengaluru's buses and metro are playing music right now. <span id="cover-line">Pick an area and listen.</span></p>
+  <ul class="how">
+    <li><span class="how-disc d-bus" lang="kn" aria-hidden="true">ಬ</span><span><b>A bus moves</b> and a veena plays. It waits, and you hear a flute.</span></li>
+    <li><span class="how-disc d-metro" lang="kn" aria-hidden="true">ಮೆ</span><span><b>A metro reaches a station</b> and bells or santoor ring.</span></li>
+    <li><span class="how-disc d-rhythm" lang="kn" aria-hidden="true">ತಾ</span><span><b>Traffic slows</b> and the beat slows with it.</span></li>
+  </ul>
+  <div class="cover-actions">
+    <button id="cover-go" class="big-btn" type="button"><span class="kn" lang="kn">ಕೇಳಿ</span>Drop the needle</button>
+    <div class="cover-foot"><button id="cover-choose" class="link-btn" type="button">Choose my area first</button><span class="foot-note">Turn your sound on</span></div>
+  </div>
+</dialog>
 
 <script type="module" src="js/main.js"></script>
 </body>

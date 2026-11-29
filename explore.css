@@ -1,0 +1,62 @@
+/* The lens, the flip and the needle drop. The flip and the needle are drawn by js/record.js. */
+
+.lens, .flip-tab { display: none; }
+
+@media screen {
+  /* The page doesn't scroll here, so a finger on the record is always for the record. */
+  #record { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+  /* ---------------------------------------------------------------- the lens */
+  .lens { display: block; position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+  .lens-at { position: absolute; left: 0; top: 0; will-change: transform; }
+  .lens-glass {
+    display: block; border-radius: 50%; background: var(--neeli);
+    box-shadow: 0 0 0 2px var(--ink), 0 0 0 7px var(--cream), 0 0 0 9px var(--ink), 4px 6px 0 9px rgba(23, 17, 13, 0.6);
+    opacity: 0; transform: scale(0.7);
+    transition: opacity 110ms var(--ease-out), transform 110ms var(--ease-out);
+  }
+  html[data-side="jazz"] .lens-glass { background: #2b4793; }
+  .lens-label {
+    margin: 0; padding: 6px 12px 7px; border: 2px solid var(--ink); background: var(--tota); color: var(--ink);
+    box-shadow: 3px 3px 0 var(--ink); text-align: center; white-space: nowrap;
+    opacity: 0; transform: translateY(6px);
+    transition: opacity 110ms var(--ease-out), transform 110ms var(--ease-out);
+  }
+  .lens-label b { display: block; font: 400 21px/1.05 var(--display); text-transform: uppercase; }
+  .lens-label small { display: block; font: 600 11px/1.3 var(--body); }
+  .lens-label.none { background: var(--cream); }
+  .lens.on .lens-glass, .lens.on .lens-label { opacity: 1; transform: none; transition-duration: 150ms; }
+
+  /* ---------------------------------------------------------------- the corner that flips the record */
+  .flip-tab {
+    display: block; position: absolute; right: 0; bottom: 0; z-index: 3; width: 72px; height: 72px; padding: 0; border: 0;
+    background: none; color: var(--ink); touch-action: none; transform-origin: 100% 100%;
+    -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+    transition: transform 200ms var(--ease-out);
+  }
+  /* The whole square can be tapped; only its lower right half is printed, clear of the record. */
+  .flip-tab::before, .flip-tab::after { content: ""; position: absolute; inset: 0; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+  .flip-tab::before { background: var(--ink); }
+  .flip-tab::after { inset: 3px 0 0 3px; background: var(--gulal); }
+  .flip-tab span { position: absolute; right: 6px; bottom: 7px; z-index: 1; font: 400 13px/1.05 var(--display); letter-spacing: 0.03em; text-transform: uppercase; text-align: right; }
+  .flip-tab i { font-style: normal; }
+  .flip-tab[data-to="carnatic"] { color: var(--ink); }
+  .flip-tab[data-to="carnatic"]::after { background: var(--haldi); }
+  .flip-tab:active { transform: scale(1.06); }
+  .flip-tab.pulling { transition: none; }
+  .flip-tab:focus-visible { outline-color: var(--tota); outline-offset: -4px; }
+
+  /* ---------------------------------------------------------------- hold to solo */
+  .tokens .token { transition: transform 120ms var(--ease-out), opacity 120ms var(--ease-out); }
+  .tokens .token.solo { background: var(--haldi); color: var(--ink); box-shadow: 0 1px 0 #0c0a0b, 0 0 0 2px var(--cream); transform: translateY(2px); }
+  .tokens .token.solo .disc { box-shadow: 0 0 0 2px var(--ink); }
+  .tokens .token.solo[aria-pressed="false"] .disc { color: var(--ink); }
+  .tokens .token.solo::after { background: var(--sindoor); box-shadow: none; }
+  .tokens .token.hushed { opacity: 0.45; }
+}
+@media (max-width: 350px) {
+  .flip-tab { width: 64px; height: 64px; }
+}
+@media (max-width: 559px) and (max-height: 440px), (max-height: 300px) {
+  #record { touch-action: pan-y; } /* the page scrolls here: see phone.css */
+}

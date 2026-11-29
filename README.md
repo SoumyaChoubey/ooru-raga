@@ -13,9 +13,9 @@ hear its BMTC buses and Namma Metro trains turned into Carnatic music as they mo
 - **The metro adds colour.** Trains follow the BMRCL timetable. When one reaches a station in your
   area, the Purple Line plays santoor, Green plays jal tarang and Yellow plays temple bells.
 - **Never silent when the live feed is down.** If BMTC's live feed stops (it happens), buses in
-  your area play from BMTC's published timetable instead. A notice at the top of the page says so,
-  with the time of the last live update and of the last check, and the sticker on the record reads
-  **TIMETABLE**. The page checks every minute and goes back to **LIVE** by itself.
+  your area play from BMTC's published timetable instead. The badge at the top reads
+  **TIMETABLE**, and pressing it says why, with the time of the last live update and of the last
+  check. The page checks every minute and goes back to **LIVE** by itself.
 - **Every area has a raga**, with a tanpura tuned to match. Links like `/#hsr-layout` open an area
   directly, so people can share their own neighbourhood.
 
@@ -38,9 +38,9 @@ All sound is synthesised in the listener's browser. There are no audio files and
 - **The relay protects the bus feed.** However many people are listening, reclaim.city sees about three
   requests a minute from each Cloudflare location. Tested locally: 300 requests, 30 at a time, caused
   one fetch of the bus feed.
-- **Nothing breaks if the bus feed stops.** The relay keeps serving the last good copy, the page marks
-  it "PAUSED since 17:31", and the metro and tanpura play on. If the relay can't be reached at all, the
-  page shows a saved snapshot of buses, clearly labelled "SAMPLE".
+- **Nothing breaks if the bus feed stops.** The relay keeps serving the last good copy, the badge
+  changes from LIVE to TIMETABLE (pressing it says since when), and the metro and tanpura play on. If
+  the relay can't be reached at all, the record shows a saved snapshot of buses, drawn faintly.
 - **Listeners use little data:** about 45 KB every 45 seconds while the tab is open or playing, and
   nothing while a silent tab sits in the background.
 
@@ -78,12 +78,12 @@ listeners at a time. For bigger crowds, also deploy to Cloudflare Pages (below):
 1. **Code on GitHub.** The repository holds everything Cloudflare needs.
 2. **Connect it to Cloudflare Pages** (steps below). You get a free address such as
    `https://ooru-raga.pages.dev`, with no domain needed.
-3. **Make link previews work everywhere.** In `index.html`, change `content="og-image.jpg"` on the
-   `og:image` line to the full address, for example `https://ooru-raga.pages.dev/og-image.jpg`.
+3. **Make link previews work everywhere.** In `index.html`, change the addresses on the `og:url` and
+   `og:image` lines to the new one, for example `https://ooru-raga.pages.dev/og-image.jpg`.
    WhatsApp, Instagram and X need the full address to show the picture.
 4. **Turn on visitor counts (optional, free, no cookies).** In Cloudflare, open the Pages project,
    then **Metrics**, and enable **Web Analytics**.
-5. **Check it on a phone.** Open the address, press Start listening, try Side B, share an area to
+5. **Check it on a phone.** Open the address, press Drop the needle, try Side B, share an area to
    yourself on WhatsApp and check the preview appears.
 6. **For a big launch,** consider Workers Paid ($5 for the month), so live buses don't pause if the
    free daily limit runs out.
@@ -101,14 +101,14 @@ You need a free GitHub account with this project pushed to it, and a free Cloudf
 4. Leave **Framework preset** as *None*, leave **Build command** empty, and set
    **Build output directory** to `/`. Choose **Save and Deploy**.
 5. After about a minute you get an address like `https://ooru-raga.pages.dev`. Open it and press
-   **Start listening**. The sticker on the record should say **LIVE** (or **PAUSED** if the bus feed
+   **Drop the needle**. The badge at the top should say **LIVE** (or **PAUSED** if the bus feed
    itself is down at that moment).
 
 Every time you push a change to GitHub, Cloudflare redeploys automatically. You can add your own
 domain later under the project's **Custom domains** tab.
 
-GitHub Pages also works for the page itself, but it can't run the relay, so buses will show the saved
-sample instead of live positions.
+GitHub Pages also works. It can't run the relay, so each listener's browser reads the public bus feed
+directly instead (see [Where it's live](#where-its-live)).
 
 ## Run it on your computer
 
@@ -157,6 +157,10 @@ index.html               the page
 og-image.jpg, icons/     the picture shown when the link is shared, and home-screen icons
 manifest.webmanifest     lets people add the site to their phone's home screen
 style.css                colours, fonts and layout
+phone.css                the one-screen layout for phones and tablets, the player and the sheets
+desktop.css              the same parts in three columns on wide screens
+onboarding.css           the first-visit cover, tips and help
+explore.css              the lens, record flip, needle and hold to solo
 _headers, wrangler.toml  Cloudflare Pages settings (caching, and where the site lives)
 functions/api/buses.js   the live bus relay that runs on Cloudflare
 lib/bus-feed.js          reads the bus feed and shrinks it (used by the relay and the sample script)
@@ -167,6 +171,10 @@ js/timetable.js          where every metro train is, and when it reaches each st
 js/areas.js              the listening areas and which one a point falls in
 js/music.js              every instrument, synthesised in the browser
 js/record.js             draws the city as a record, with buses, trains and the tonearm
+js/phone.js              moves the controls between the narrow and wide layouts; opens the sheets
+js/picker.js             the playlist of areas
+js/onboarding.js         first-visit cover, tips, help
+js/explore.js            lens, record flip, needle, hold to solo, swipe for the next area
 data/                    metro timetable, areas, bus stops per area, route numbers, sample buses
 fonts/                   self-hosted fonts and their licences
 scripts/                 rebuild the data

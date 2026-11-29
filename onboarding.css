@@ -1,0 +1,103 @@
+/* The first-visit cover, the tips and the help sheet.
+   js/onboarding.js decides what shows when. Nothing here waits for an animation to finish. */
+
+@media screen {
+  /* ---------------------------------------------------------------- shared by the cover and the help sheet */
+  .how { margin: 0; padding: 0; list-style: none; }
+  .how li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 11px; align-items: center; min-height: 48px; padding: 6px 0; font: 500 13.5px/1.28 var(--body); }
+  .how b { font-weight: 600; }
+  .how-disc { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--ink); color: var(--cream); font: 700 16px/1 var(--kn); }
+  .how-disc.d-bus { background: var(--haldi); color: var(--ink); }
+  .how-disc.d-metro { background: var(--line-purple); }
+  .how-disc.d-rhythm { background: var(--neeli); }
+  .how-disc.d-drone { background: var(--sindoor); }
+  .how-disc.d-sides { background: var(--gulal); color: var(--ink); font: 400 13px/1 var(--display); letter-spacing: 0.02em; }
+  .how-disc.d-slide { background: var(--tota); color: var(--ink); }
+  .how-disc svg { width: 22px; height: 22px; }
+
+  .big-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 58px; margin: 12px 0 0; padding: 0 16px; border: 0; border-radius: 99px; background: #c9281a; color: var(--cream); box-shadow: 0 0 0 2px var(--ink), 4px 5px 0 2px var(--ink); font: 400 22px/1 var(--display); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; transition: transform 120ms var(--ease-out); }
+  .big-btn .kn { font-weight: 800; font-size: 24px; line-height: 1; }
+  .big-btn:active { transform: translate(2px, 2px); }
+  .big-btn:focus-visible { outline-color: var(--ink); outline-offset: 5px; }
+  .big-btn-quiet { height: 50px; background: var(--haldi); color: var(--ink); box-shadow: 0 0 0 2px var(--ink); font-size: 18px; }
+  .link-btn, .help-foot summary { min-height: 44px; padding: 0; border: 0; background: none; font: 600 13px/1 var(--body); text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+  @media (hover: hover) and (pointer: fine) { .how li.touch-only { display: none; } } /* a mouse hovers for names instead */
+  .foot-note { color: var(--muted); font: 600 13px/1 var(--body); }
+
+  /* ---------------------------------------------------------------- cover */
+  /* The record is the best thing on the page, so it stays bright above the cover. */
+  dialog#cover::backdrop { background: rgba(23, 17, 13, 0.12); }
+  dialog#cover { padding-bottom: 0; }
+  .cover-title h2 { margin: 0; font-size: 50px; line-height: 0.95; outline: 0; } /* focus lands here only to be read out */
+  .cover-title .kn { display: block; margin-top: 7px; font-weight: 800; font-size: 24px; line-height: 1.1; color: var(--sindoor); }
+  .cover-lead { margin: 8px 0; font: 500 16.5px/1.32 var(--body); }
+  /* If the words ever outgrow the screen (large text settings), they scroll and the button stays. */
+  .cover-actions { position: sticky; bottom: 0; z-index: 1; padding-bottom: calc(8px + var(--safe-b)); background: var(--paper); }
+  .cover-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+
+  /* ---------------------------------------------------------------- help */
+  .help-foot { position: relative; margin: 6px 0 -10px; }
+  .help-foot summary { display: inline-flex; align-items: center; list-style: none; cursor: pointer; }
+  .help-foot summary::-webkit-details-marker { display: none; }
+  .help-foot .foot-note { position: absolute; right: 0; top: 0; line-height: 44px; }
+  #slot-credits .credits { max-width: none; padding: 2px 0 10px; border: 0; font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+
+  /* ---------------------------------------------------------------- tips */
+  /* Each tip hangs off the control it explains, so it follows the layout without any measuring. */
+  .slot-sides, .deck { position: relative; }
+  .dock { position: relative; z-index: 6; } /* stays above the dimming, so play and the four keys keep working */
+  #tip-dock { position: absolute; left: 0; right: 0; top: 0; height: 0; }
+  .tip { position: absolute; z-index: 7; left: 16px; right: 16px; max-width: 420px; margin-inline: auto; min-height: 62px; padding: 11px 44px 11px 14px; background: var(--haldi); color: var(--ink); border: 2px solid var(--ink); border-radius: 8px; box-shadow: 4px 4px 0 var(--ink); font: 600 14.5px/1.3 var(--body); transform-origin: calc(var(--px) + 2px) calc(100% + 10px); animation: tip-in 220ms var(--ease-out); transition: opacity 160ms var(--ease-out); }
+  .tip b { display: block; margin-bottom: 2px; font: 400 20px/1.05 var(--display); text-transform: uppercase; letter-spacing: 0.02em; }
+  .tip span { display: block; }
+  /* --px is how far along the tip the pointer sits. */
+  .tip::after { content: ""; position: absolute; left: calc(var(--px) - 8px); bottom: -10px; width: 16px; height: 16px; background: var(--haldi); border: solid var(--ink); border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none; }
+  .tip-x { position: absolute; right: 0; top: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+  .tip-x svg { width: 18px; height: 18px; }
+  .tip-x:focus-visible { outline-color: var(--ink); outline-offset: -6px; }
+  .tip.leaving, .tip-dim.leaving, .rings.leaving { opacity: 0; pointer-events: none; }
+  @keyframes tip-in { from { opacity: 0; transform: scale(0.96); } }
+
+  /* 1: over the Side A or B row, pointing down at the record. */
+  .tip-area { bottom: -10px; --px: 50%; }
+  /* 2: above the four instrument keys, pointing at the middle of them. */
+  .tip-musicians { left: 2px; right: 2px; bottom: 14px; --px: 50%; }
+  /* 3: under the Side A or B row, pointing up at the middle of Side B. */
+  .tip-flip { top: calc(100% + 4px); left: auto; width: min(250px, calc(100vw - 28px)); right: var(--gutter); margin: 0; --px: 62%; transform-origin: calc(var(--px) + 2px) -10px; }
+  .tip-flip::after { bottom: auto; top: -10px; border-width: 2px 0 0 2px; }
+
+  .tip-dim { position: fixed; inset: 0; z-index: 5; background: rgba(23, 17, 13, 0.62); animation: fade-in 220ms var(--ease-out); transition: opacity 160ms var(--ease-out); }
+
+  /* Rings on a few areas worth trying. Taps go straight through to the record. */
+  .rings { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; animation: fade-in 280ms var(--ease-out); transition: opacity 160ms var(--ease-out); }
+  .ring { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2.5px solid var(--tota); box-shadow: 0 0 0 5px rgba(198, 244, 50, 0.28); }
+  .ring::before { content: ""; position: absolute; inset: -2.5px; border-radius: 50%; border: 2.5px solid var(--tota); opacity: 0; animation: ring-pulse 1.8s var(--ease-out) infinite; animation-delay: calc(var(--i) * 220ms); }
+  .ring-name { position: absolute; left: 0; top: 0; padding: 2px 6px; background: var(--cream); color: var(--ink); border: 1.5px solid var(--ink); font: 600 10.5px/1.2 var(--body); white-space: nowrap; }
+  @keyframes ring-pulse { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.75); } }
+}
+
+/* Short screens, or any phone with the browser's bars showing: the button must not need a scroll. */
+@media (max-height: 620px) {
+  .cover-title { display: flex; align-items: baseline; gap: 10px; }
+  .cover-title h2 { font-size: 36px; line-height: 1; }
+  .cover-title .kn { margin: 0; font-size: 20px; }
+  .cover-lead { margin: 6px 0; font-size: 15px; line-height: 1.3; }
+  #cover .how li { grid-template-columns: 30px minmax(0, 1fr); min-height: 38px; padding: 4px 0; font-size: 13px; }
+  #cover .how-disc { width: 30px; height: 30px; font-size: 14px; }
+  #cover .big-btn { height: 52px; margin-top: 8px; }
+  .cover-foot { margin-top: 8px; }
+  .cover-actions { padding-bottom: calc(6px + var(--safe-b)); }
+}
+@media (max-height: 480px) {
+  #cover .how { display: none; }
+}
+@media (max-width: 350px) {
+  .big-btn { font-size: 19px; }
+  .foot-note { font-size: 12px; }
+}
+
+/* style.css already stops all movement; this leaves the rings with a steady halo rather than a hidden one. */
+@media (prefers-reduced-motion: reduce) {
+  .ring::before { display: none; }
+  .big-btn:active { transform: none; }
+}
